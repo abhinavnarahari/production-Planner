@@ -44,6 +44,7 @@ Either way, the site needs these environment variables (*Site configuration → 
    | `ERP_API_KEY` | API key |
    | `ERP_API_SECRET` | API secret |
    | `WO_EXTRA_FIELDS` | `custom_batch,custom_stage` (optional) |
+   | `JC_BATCH_FIELD` | Job Card batch field for the Batch filter (optional; default `custom_batch`, `none` to disable) |
    | `VITE_ERP_BASE_URL` | `http://<erp-host>` (optional, for "open in ERP" links) |
 
 After adding or changing variables, deploy again so they take effect. Then check `https://production-planner-demo-823.netlify.app/api/health` → `{"status":"ok","erp_configured":true}`.
@@ -56,7 +57,7 @@ Notes: Netlify's free plan stops a function after 10 s, so the function gives up
 |---|---|
 | `GET /api/health` | — |
 | `GET /api/get_work_order_data` | `from_date`, `to_date` (YYYY-MM-DD), `item`, `status` |
-| `GET /api/get_job_card_data` | `from_date`, `to_date`, `work_order`, `operation`, `status`, `workstation` |
+| `GET /api/get_job_card_data` | `from_date`, `to_date`, `batch`, `work_order`, `operation`, `status`, `workstation` |
 | `GET /api/get_filter_options` | — |
 
 ## Opening from ERPNext

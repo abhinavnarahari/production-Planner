@@ -2,7 +2,9 @@
 // Runs as a Netlify Function in production and inside the Vite dev server locally (see vite.config.js).
 // The ERP API key/secret come from environment variables and never reach the browser.
 //
-// Env vars: ERP_BASE_URL, ERP_API_KEY, ERP_API_SECRET, WO_EXTRA_FIELDS (optional, comma-separated)
+// Env vars: ERP_BASE_URL, ERP_API_KEY, ERP_API_SECRET,
+//           WO_EXTRA_FIELDS (optional, comma-separated extra Work Order fields),
+//           JC_BATCH_FIELD  (optional, Job Card batch field; defaults to "custom_batch", "none" disables)
 
 // Netlify's free plan stops synchronous functions at 10 s; give up on the ERP a little before that.
 const ERP_TIMEOUT_MS = 9000;
@@ -10,6 +12,12 @@ const ERP_TIMEOUT_MS = 9000;
 const env = (key) => (process.env[key] ?? '').trim();
 const envList = (key) => env(key).split(',').map(s => s.trim()).filter(Boolean);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Job Card field holding the batch number (a custom field, so it varies between ERP sites)
+const jcBatchField = () => {
+  const f = env('JC_BATCH_FIELD') || 'custom_batch';
+  return f.toLowerCase() === 'none' ? null : f;
+};
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -78,11 +86,15 @@ const routes = {
     for (const key of ['work_order', 'operation', 'status', 'workstation']) {
       if (q[key]) filters.push([key, '=', q[key]]);
     }
+    const batchField = jcBatchField();
+    if (q.batch && batchField) filters.push([batchField, '=', q.batch]);
     const fields = [
       'name', 'work_order', 'operation', 'workstation', 'status',
       'expected_start_date', 'expected_end_date', 'actual_start_date', 'actual_end_date',
     ];
-    return erpList('Job Card', fields, filters, 'expected_start_date asc');
+    const rows = await erpList('Job Card', batchField ? [...fields, batchField] : fields, filters, 'expected_start_date asc');
+    // Expose the batch under a stable key regardless of the ERP's field name
+    return batchField ? rows.map(r => ({ ...r, batch: r[batchField] ?? null })) : rows;
   },
 
   get_filter_options: async () => {
@@ -91,6 +103,10 @@ const routes = {
       operations: ['Operation', ['name'], null],
       workstations: ['Workstation', ['name'], null],
     };
+    const batchField = jcBatchField();
+    if (batchField) {
+      jobs.job_card_batches = ['Job Card', [batchField], [['docstatus', '<', 2], [batchField, 'is', 'set']]];
+    }
     const keys = Object.keys(jobs);
     const settled = await Promise.allSettled(keys.map(k => erpList(...jobs[k])));
 
@@ -110,6 +126,16 @@ const routes = {
       }
     }
     result.items = [...items.values()].sort((a, b) => a.item_name.localeCompare(b.item_name));
+
+    // Distinct batch numbers found on Job Cards (one row per job card → de-duplicate)
+    const jcRows = result.job_card_batches ?? [];
+    delete result.job_card_batches;
+    result.batches = [...new Set(jcRows.map(r => r[batchField]).filter(Boolean))]
+      .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+    if (errors.job_card_batches) {
+      errors.batches = errors.job_card_batches;
+      delete errors.job_card_batches;
+    }
     if (Object.keys(errors).length) result.errors = errors;
     return result;
   },

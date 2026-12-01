@@ -118,10 +118,10 @@ const Dashboard = () => {
   });
   const [jcFilters, setJcFilters] = useState({
     ...(urlParams.workOrder ? { from_date: '', to_date: '' } : defaultRange()),
-    work_order: urlParams.workOrder, operation: '', status: '', workstation: '', month: '', year: thisYear
+    batch: '', work_order: urlParams.workOrder, operation: '', status: '', workstation: '', month: '', year: thisYear
   });
 
-  const [filterOptions, setFilterOptions] = useState({ items: [], work_orders: [], operations: [], workstations: [] });
+  const [filterOptions, setFilterOptions] = useState({ items: [], batches: [], work_orders: [], operations: [], workstations: [] });
   const [ganttData, setGanttData] = useState([]);
   const [jobCards, setJobCards] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -157,8 +157,8 @@ const Dashboard = () => {
   const fetchJobCards = async (f) => {
     setLoading(true); setError('');
     try {
-      const { from_date, to_date, work_order, operation, status, workstation } = f;
-      const res = await axios.get(`${API_BASE_URL}/api/get_job_card_data`, { params: { from_date, to_date, work_order, operation, status, workstation } });
+      const { from_date, to_date, batch, work_order, operation, status, workstation } = f;
+      const res = await axios.get(`${API_BASE_URL}/api/get_job_card_data`, { params: { from_date, to_date, batch, work_order, operation, status, workstation } });
       setJobCards(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       setError(`Could not load job cards: ${describeError(err)}`);
@@ -197,7 +197,7 @@ const Dashboard = () => {
   const handleReset = () => {
     const reset = isWO
       ? { ...filters, item: '', status: '', month: '', year: thisYear, ...defaultRange() }
-      : { ...jcFilters, work_order: '', operation: '', status: '', workstation: '', month: '', year: thisYear, ...defaultRange() };
+      : { ...jcFilters, batch: '', work_order: '', operation: '', status: '', workstation: '', month: '', year: thisYear, ...defaultRange() };
     setCurrent(reset);
     if (isWO) fetchWorkOrders(reset); else fetchJobCards(reset);
   };
@@ -272,6 +272,15 @@ const Dashboard = () => {
             </>
           ) : (
             <>
+              <div className="ref-filter-group">
+                <label>Batch</label>
+                <CustomSelect
+                  value={jcFilters.batch}
+                  onChange={v => setJcFilters({ ...jcFilters, batch: v })}
+                  placeholder="All Batches"
+                  options={(filterOptions.batches || []).map(b => ({ value: b, label: b }))}
+                />
+              </div>
               <div className="ref-filter-group">
                 <label>Work Order</label>
                 <CustomSelect
