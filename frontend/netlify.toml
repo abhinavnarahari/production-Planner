@@ -1,0 +1,12 @@
+# Netlify: builds the React app and deploys netlify/functions/api.mjs as the /api/* backend.
+# Paths are relative to this folder (frontend/). For Git-connected deploys, set the site's
+# Base directory to "frontend" in Netlify. CLI deploys: run `netlify deploy --prod` from frontend/.
+# ERP_BASE_URL, ERP_API_KEY, ERP_API_SECRET (+ optional WO_EXTRA_FIELDS, VITE_ERP_BASE_URL) are
+# Netlify environment variables — never commit them.
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"

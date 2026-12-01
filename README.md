@@ -30,8 +30,13 @@ npm run dev        # http://localhost:5173 — the dev server also serves /api/*
 
 ## Deploy to Netlify (free)
 
-1. Netlify → **Add new project → Import an existing project → GitHub** → pick this repo. `netlify.toml` fills in the build settings (base `frontend`, build `npm run build`, publish `dist`, functions `netlify/functions`).
-2. Before deploying (or afterwards under *Site configuration → Environment variables*), add:
+Build settings live in `frontend/netlify.toml` (build `npm run build`, publish `dist`, functions `netlify/functions`).
+
+**From the CLI** (how the demo is deployed): `cd frontend` → `netlify deploy --prod`. The folder is linked to the site via the gitignored `.netlify/state.json`; on a new machine run `netlify link` first.
+
+**Or Git-connected:** Netlify → *Add new project → Import an existing project → GitHub* → pick this repo and set **Base directory = `frontend`**.
+
+Either way, the site needs these environment variables (*Site configuration → Environment variables*, or `netlify env:import <file>`):
 
    | Key | Value |
    |---|---|
@@ -41,8 +46,7 @@ npm run dev        # http://localhost:5173 — the dev server also serves /api/*
    | `WO_EXTRA_FIELDS` | `custom_batch,custom_stage` (optional) |
    | `VITE_ERP_BASE_URL` | `http://<erp-host>` (optional, for "open in ERP" links) |
 
-3. Deploy. If you add or change variables later, trigger a new deploy so they take effect.
-4. Check `https://<site>.netlify.app/api/health` → `{"status":"ok","erp_configured":true}`.
+After adding or changing variables, deploy again so they take effect. Then check `https://production-planner-demo-823.netlify.app/api/health` → `{"status":"ok","erp_configured":true}`.
 
 Notes: Netlify's free plan stops a function after 10 s, so the function gives up on the ERP after 9 s. The API has no login of its own — anyone with the site URL can read the work-order and job-card data it exposes.
 
@@ -67,7 +71,7 @@ frappe.ui.form.on('Work Order', {
     if (frm.is_new()) return;
     frm.add_custom_button(__('Gantt Chart'), () => {
       window.open(
-        'https://<site>.netlify.app/?work_order=' + encodeURIComponent(frm.doc.name),
+        'https://production-planner-demo-823.netlify.app/?work_order=' + encodeURIComponent(frm.doc.name),
         '_blank'
       );
     });
@@ -75,4 +79,4 @@ frappe.ui.form.on('Work Order', {
 });
 ```
 
-**One button for the whole planner** — edit a Workspace (e.g. Manufacturing) → add *Shortcut* → Type `URL` → `https://<site>.netlify.app/`.
+**One button for the whole planner** — edit a Workspace (e.g. Manufacturing) → add *Shortcut* → Type `URL` → `https://production-planner-demo-823.netlify.app/`.
