@@ -3,49 +3,61 @@
 Gantt-chart views of **Work Orders** and **Job Cards** from a Frappe / ERPNext site — planned vs. actual timelines, delay highlighting, filters and Excel export.
 
 ```
-ERPNext  ←(API key, server-side)→  backend/ (FastAPI proxy)  ←HTTPS→  frontend/ (React + Vite)
+ERPNext  ←(API key, server-side)→  /api/*  Netlify Function  ←same origin→  React + Vite UI
+                                   frontend/netlify/functions/api.mjs        frontend/src/
 ```
 
-The ERP API key/secret only ever live in the backend's environment; the browser never sees them.
+The ERP API key/secret only live in the function's environment variables; the browser never sees them.
 
 ## Run locally
 
-```powershell
-# Backend — copy the template and fill in ERP_BASE_URL, ERP_API_KEY, ERP_API_SECRET
-cd backend
-copy .env.example .env
-python -m venv venv
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
+Create `frontend/.env.local` (gitignored — these are **not** `VITE_` vars, so they never reach the browser):
 
-# Frontend (second terminal) — .env.development points at http://localhost:8000
-cd frontend
-npm install
-npm run dev        # http://localhost:5173
+```
+ERP_BASE_URL=http://<erp-host>
+ERP_API_KEY=<key>
+ERP_API_SECRET=<secret>
+WO_EXTRA_FIELDS=custom_batch,custom_stage
 ```
 
-## Deploy (Render, free plan)
+Optionally set `VITE_ERP_BASE_URL=http://<erp-host>` in `frontend/.env.development` for "open in ERP" links. Then:
 
-1. Render → **New → Blueprint** → select this repo. `render.yaml` creates:
-   - `production-planner-api` — backend web service (Docker). Free instances sleep after ~15 min idle; the first request after that takes 30–60 s.
-   - `production-planner-web` — static frontend (does not sleep).
-2. When prompted, enter `ERP_BASE_URL`, `ERP_API_KEY`, `ERP_API_SECRET` (backend) and `VITE_ERP_BASE_URL` (frontend).
-3. If Render assigned different `.onrender.com` names, update `ALLOWED_ORIGINS` (backend) and `VITE_API_BASE_URL` (frontend) in the Render dashboard, then redeploy the frontend.
+```powershell
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 — the dev server also serves /api/* from the Netlify Function
+```
 
-## Backend API
+## Deploy to Netlify (free)
+
+1. Netlify → **Add new project → Import an existing project → GitHub** → pick this repo. `netlify.toml` fills in the build settings (base `frontend`, build `npm run build`, publish `dist`, functions `netlify/functions`).
+2. Before deploying (or afterwards under *Site configuration → Environment variables*), add:
+
+   | Key | Value |
+   |---|---|
+   | `ERP_BASE_URL` | `http://<erp-host>` |
+   | `ERP_API_KEY` | API key |
+   | `ERP_API_SECRET` | API secret |
+   | `WO_EXTRA_FIELDS` | `custom_batch,custom_stage` (optional) |
+   | `VITE_ERP_BASE_URL` | `http://<erp-host>` (optional, for "open in ERP" links) |
+
+3. Deploy. If you add or change variables later, trigger a new deploy so they take effect.
+4. Check `https://<site>.netlify.app/api/health` → `{"status":"ok","erp_configured":true}`.
+
+Notes: Netlify's free plan stops a function after 10 s, so the function gives up on the ERP after 9 s. The API has no login of its own — anyone with the site URL can read the work-order and job-card data it exposes.
+
+## API
 
 | Endpoint | Query params |
 |---|---|
-| `GET /` | health check |
-| `GET /api/get_work_order_data` | `from_date`, `to_date`, `item`, `status` |
+| `GET /api/health` | — |
+| `GET /api/get_work_order_data` | `from_date`, `to_date` (YYYY-MM-DD), `item`, `status` |
 | `GET /api/get_job_card_data` | `from_date`, `to_date`, `work_order`, `operation`, `status`, `workstation` |
 | `GET /api/get_filter_options` | — |
 
-Optional backend env vars: `ALLOWED_ORIGINS` (comma-separated CORS origins), `WO_EXTRA_FIELDS` (extra Work Order fields, e.g. `custom_batch`).
-
 ## Opening from ERPNext
 
-Deep links: `?work_order=<name>` opens that work order's Job Card Gantt; `?tab=work_orders|job_cards` picks a tab.
+Deep links: `?work_order=<name>` opens that work order's Job Card Gantt (no date limit); `?tab=work_orders|job_cards` picks a tab.
 
 **Button on every Work Order** — ERPNext → *Client Script* → New, DocType `Work Order`, Apply To `Form`:
 
@@ -55,7 +67,7 @@ frappe.ui.form.on('Work Order', {
     if (frm.is_new()) return;
     frm.add_custom_button(__('Gantt Chart'), () => {
       window.open(
-        'https://production-planner-web.onrender.com/?work_order=' + encodeURIComponent(frm.doc.name),
+        'https://<site>.netlify.app/?work_order=' + encodeURIComponent(frm.doc.name),
         '_blank'
       );
     });
@@ -63,4 +75,4 @@ frappe.ui.form.on('Work Order', {
 });
 ```
 
-**One button for the whole planner** — edit a Workspace (e.g. Manufacturing) → add *Shortcut* → Type `URL` → `https://production-planner-web.onrender.com/`.
+**One button for the whole planner** — edit a Workspace (e.g. Manufacturing) → add *Shortcut* → Type `URL` → `https://<site>.netlify.app/`.

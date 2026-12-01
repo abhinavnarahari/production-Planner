@@ -1,5 +1,6 @@
-// Backend (FastAPI proxy) base URL — set per build mode in .env.<mode>
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+// The API is served from the same origin (/api/*): a Netlify Function in production, the Vite dev
+// server locally. Set VITE_API_BASE_URL only to point the UI at an API hosted elsewhere.
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
 // ERP site used for "open in ERP" links. Leave empty to disable those links.
 export const ERP_BASE_URL = (import.meta.env.VITE_ERP_BASE_URL || '').replace(/\/+$/, '');
